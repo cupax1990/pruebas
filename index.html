@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Control de Finanzas</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Bootstrap JS bundle (required for tabs, modals) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <style>
+    /* Background bonito */
+    body {
+      /* fallback gradient, actual backgrounds overlayed */
+      background: linear-gradient(135deg,#f6d365 0%,#fda085 100%);
+      min-height:100vh;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+  /* Background image layers (if images exist in workspace): image under a soft gradient */
+  body.bg-img1 { background: linear-gradient(135deg, rgba(246,211,101,0.35) 0%, rgba(253,160,133,0.35) 100%), url('1.png') center / cover no-repeat; }
+  body.bg-img2 { background: linear-gradient(135deg, rgba(246,211,101,0.35) 0%, rgba(253,160,133,0.35) 100%), url('2.png') center / cover no-repeat; }
+  /* edit-only elements hidden by default; body.editing enables them */
+  .edit-only { display: none !important; }
+  /* show edit-only controls as inline-flex so they fit well inside table cells */
+  body.editing .edit-only { display: inline-flex !important; align-items: center; gap: 6px; }
+    /* Button palette to match backgrounds */
+    .btn-primary { background-color: #0d6efd; border-color: #0d6efd; }
+    .btn-success { background-color: #198754; border-color: #198754; }
+    .btn-danger { background-color: #dc3545; border-color: #dc3545; }
+    .container { max-width:1100px; }
+  .nav-tabs .nav-link.active { background-color: rgba(13,110,253,0.95); color: #fff; }
+  /* tabs background for better contrast */
+  .nav-tabs .nav-link { background: rgba(255,255,255,0.85); border-radius:8px; margin-right:6px; color: #111; }
+  .nav-tabs { padding:6px; }
+  /* Larger user label and buttons */
+  .user-label { font-size:1.05rem; font-weight:600; margin-bottom:0.2rem; }
+  #userButtons .btn { font-size:0.95rem; padding:.38rem .7rem; }
+    .card { box-shadow: 0 6px 18px rgba(0,0,0,0.12); border-radius:12px; }
+    canvas { max-height: 320px; }
+    .small-muted { font-size:0.85rem; color:#333; }
+    .bg-panel { background: rgba(255,255,255,0.9); padding:18px; border-radius:12px; }
+    .editable-badge { cursor:pointer; }
+    /* make outline secondary buttons readable on image backgrounds */
+    .btn-outline-secondary { color: rgba(255,255,255,0.95); border-color: rgba(255,255,255,0.6); background-color: rgba(255,255,255,0.04); }
+  </style>
+</head>
+<body class="p-3">
+  <div class="container">
+    <h2 class="text-center mb-4">Control de Finanzas</h2>
+
+    <!-- Login falso: botones de usuario -->
+    <div class="row mb-3 align-items-end">
+      <div class="col-md-6">
+        <label class="form-label user-label">¿Quién usa la app?</label>
+        <div id="userButtons" class="d-flex"></div>
+      </div>
+      <div class="col-md-6 text-end align-self-end">
+        <button class="btn btn-sm btn-outline-secondary" id="btnEditMode">🔧 Modo editar</button>
+      </div>
+    </div>
+
+    <ul class="nav nav-tabs" id="tabs">
+  <li class="nav-item"><button id="navGastosBtn" class="nav-link active" data-bs-toggle="tab" data-bs-target="#gastos">Gastos</button></li>
+      <li class="nav-item"><button id="navAhorrosBtn" class="nav-link" data-bs-toggle="tab" data-bs-target="#ahorros">Ahorros</button></li>
+      <li class="nav-item"><button id="navIngresosBtn" class="nav-link" data-bs-toggle="tab" data-bs-target="#ingresos">Ingresos</button></li>
+      <li class="nav-item"><button id="navTurnosBtn" class="nav-link" data-bs-toggle="tab" data-bs-target="#turnosCarlos">Turnos (Carlos)</button></li>
+      <li class="nav-item"><button id="navEstadBtn" class="nav-link" data-bs-toggle="tab" data-bs-target="#estadisticas">Estadísticas totales</button></li>
+    </ul>
+
+    <div class="tab-content mt-3">
+  <!-- Turnos (moved later) -->
+  <div class="tab-pane fade" id="turnosCarlos">
+        <div class="card p-3 bg-panel">
+          <div class="d-flex justify-content-between align-items-center">
+            <h5>Registrar Turnos (mañana, tarde, noche)</h5>
+            <div class="small-muted">Total horas/día: <span id="totalHoras">0</span> · Ganado/día: €<span id="ganadoDia">0.00</span></div>
+          </div>
+          <div class="row g-2 mt-2">
+            <div class="col-md-3"><input id="turnoFecha" type="date" class="form-control"></div>
+            <div class="col-md-3"><select id="turnoEmpresa" class="form-select"></select></div>
+          </div>
+          <div class="row g-2 mt-2">
+            <div class="col-12 col-md-4">Mañana:<div class="d-flex gap-1 mt-1"><input id="turnoStartM" type="time" class="form-control" placeholder="Entrada"><input id="turnoEndM" type="time" class="form-control" placeholder="Salida"></div></div>
+            <div class="col-12 col-md-4">Tarde:<div class="d-flex gap-1 mt-1"><input id="turnoStartT" type="time" class="form-control" placeholder="Entrada"><input id="turnoEndT" type="time" class="form-control" placeholder="Salida"></div></div>
+            <div class="col-12 col-md-4">Noche:<div class="d-flex gap-1 mt-1"><input id="turnoStartN" type="time" class="form-control" placeholder="Entrada"><input id="turnoEndN" type="time" class="form-control" placeholder="Salida"></div></div>
+          </div>
+          <div class="row g-2 mt-2">
+            <div class="col-md-6"><!-- placeholder --></div>
+            <div class="col-md-3 text-end small-muted">Precio/h: ••• (oculto)</div>
+            <div class="col-md-3"><button class="btn btn-success w-100" onclick="addTurnosTriple()">Enviar 3 turnos</button></div>
+          </div>
+          <hr>
+          <div class="mb-2 d-flex gap-2 edit-only" id="turnosEditControls" style="display:none;">
+            <button class="btn btn-sm btn-outline-danger" onclick="deleteSelected('Turnos')">Borrar seleccionadas</button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="selectAll('Turnos')">Seleccionar todo</button>
+          </div>
+          <table class="table table-striped" id="tablaTurnos"><thead><tr><th></th><th>Fecha</th><th>Empresa</th><th>Turno</th><th>Horas</th><th>Ganancia</th><th>Usuario</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <!-- Gastos -->
+  <div class="tab-pane fade show active" id="gastos">
+        <div class="card p-3 bg-panel">
+          <h5>Registrar Gasto</h5>
+          <div class="row g-2">
+            <div class="col-md-3"><input id="gastoFecha" type="date" class="form-control"></div>
+            <div class="col-md-4"><select id="gastoCategoria" class="form-select"></select></div>
+            <div class="col-md-3"><input id="gastoImporte" type="number" class="form-control" placeholder="Importe €"></div>
+            <div class="col-md-2"><button class="btn btn-danger w-100" onclick="addItem('Gastos')">Añadir</button></div>
+          </div>
+          <hr>
+          <div class="mb-2 d-flex gap-2 edit-only" id="gastosEditControls" style="display:none;">
+            <button class="btn btn-sm btn-outline-danger" onclick="deleteSelected('Gastos')">Borrar seleccionadas</button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="selectAll('Gastos')">Seleccionar todo</button>
+          </div>
+          <table class="table table-striped" id="tablaGastos"><thead><tr><th></th><th>Fecha</th><th>Categoría</th><th>Importe</th><th>Usuario</th><th></th></tr></thead><tbody></tbody></table>
+          <!-- carousel moved to Estadísticas -->
+          <canvas id="chartGastos" height="80"></canvas>
+          <div id="gastosSmallContainer" class="mt-2 small text-muted">Semanas (últimas 4) y mes (por día)</div>
+          <div id="gastosSmallCharts" class="d-flex gap-2 flex-wrap"></div>
+        </div>
+      </div>
+
+      <!-- Ahorros -->
+      <div class="tab-pane fade" id="ahorros">
+        <div class="card p-3 bg-panel">
+          <h5>Registrar Ahorro</h5>
+          <div class="row g-2">
+            <div class="col-md-4"><input id="ahorroFecha" type="date" class="form-control"></div>
+            <div class="col-md-4"><select id="ahorroCategoria" class="form-select"></select></div>
+            <div class="col-md-3"><input id="ahorroImporte" type="number" class="form-control" placeholder="Importe €"></div>
+            <div class="col-md-1"><button class="btn btn-success w-100" onclick="addItem('Ahorros')">+</button></div>
+          </div>
+          <hr>
+          <div class="mb-2 d-flex gap-2 edit-only" id="ahorrosEditControls" style="display:none;">
+            <button class="btn btn-sm btn-outline-danger" onclick="deleteSelected('Ahorros')">Borrar seleccionadas</button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="selectAll('Ahorros')">Seleccionar todo</button>
+          </div>
+          <table class="table table-striped" id="tablaAhorros"><thead><tr><th></th><th>Fecha</th><th>Categoría</th><th>Importe</th><th>Usuario</th><th></th></tr></thead><tbody></tbody></table>
+          <canvas id="chartAhorros" height="80"></canvas>
+          <div id="ahorrosSmallContainer" class="mt-2 small text-muted">Semanas (últimas 4) y mes (por día)</div>
+          <div id="ahorrosSmallCharts" class="d-flex gap-2 flex-wrap"></div>
+        </div>
+      </div>
+
+      <!-- Ingresos -->
+      <div class="tab-pane fade" id="ingresos">
+        <div class="card p-3 bg-panel">
+          <h5>Registrar Ingreso</h5>
+          <div class="row g-2">
+            <div class="col-md-3"><input id="ingresoFecha" type="date" class="form-control"></div>
+            <div class="col-md-5"><select id="ingresoCategoria" class="form-select"></select></div>
+            <div class="col-md-3"><input id="ingresoImporte" type="number" class="form-control" placeholder="Importe €"></div>
+            <div class="col-md-1"><button class="btn btn-primary w-100" onclick="addItem('Ingresos')">+</button></div>
+          </div>
+          <hr>
+          <div class="mb-2 d-flex gap-2 edit-only" id="ingresosEditControls" style="display:none;">
+            <button class="btn btn-sm btn-outline-danger" onclick="deleteSelected('Ingresos')">Borrar seleccionadas</button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="selectAll('Ingresos')">Seleccionar todo</button>
+          </div>
+          <table class="table table-striped" id="tablaIngresos"><thead><tr><th></th><th>Fecha</th><th>Categoría</th><th>Importe</th><th>Usuario</th><th></th></tr></thead><tbody></tbody></table>
+          <canvas id="chartIngresos" height="80"></canvas>
+          <div id="ingresosSmallContainer" class="mt-2 small text-muted">Semanas (últimas 4) y mes (por día)</div>
+          <div id="ingresosSmallCharts" class="d-flex gap-2 flex-wrap"></div>
+        </div>
+      </div>
+
+      <!-- Estadísticas totales -->
+      <div class="tab-pane fade" id="estadisticas">
+        <div class="card p-3 bg-panel">
+          <h5>📊 Estadísticas totales</h5>
+          <div class="mb-3">
+            <div class="row">
+              <div class="col-12 col-md-6">
+                <h6>Semana (últimas 4 semanas) - Ingresos vs Gastos vs Ahorros (por día)</h6>
+                <div id="statsWeeksContainer" class="mb-2">
+                  <!-- containers for each type will be injected -->
+                  <div id="gastosWeeks" class="mb-2"></div>
+                  <div id="ahorrosWeeks" class="mb-2"></div>
+                  <div id="ingresosWeeks" class="mb-2"></div>
+                </div>
+              </div>
+              <div class="col-12 col-md-6">
+                <h6>Mes (por día) - Ingresos vs Gastos vs Ahorros</h6>
+                <div id="gastosMonthContainer" class="mb-2"><canvas id="chartGastosMonthSmall" height="100"></canvas></div>
+                <div id="ahorrosMonthContainer" class="mb-2"><canvas id="chartAhorrosMonthSmall" height="100"></canvas></div>
+                <div id="ingresosMonthContainer" class="mb-2"><canvas id="chartIngresosMonthSmall" height="100"></canvas></div>
+              </div>
+            </div>
+          </div>
+          <hr>
+          <div id="estadTotales" class="mt-2">
+            <h6>Resumen</h6>
+            <div>Total Ingresos: €<span id="sumIngresos">0</span></div>
+            <div>Total Gastos: €<span id="sumGastos">0</span></div>
+            <div>Saldo (Ingresos - Gastos): €<span id="sumSaldo">0</span></div>
+            <h6 class="mt-3">Tabla mensual (Ingresos - Gastos)</h6>
+            <div id="monthlyTableContainer"></div>
+            <h6 class="mt-3">Gráfica mensual: Gastos vs Ingresos</h6>
+            <canvas id="chartMonthlyCompare" height="220" style="max-height:320px;"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="text-center mt-4">
+      <button class="btn btn-outline-primary me-2" onclick="exportData()">⬇️ Exportar JSON</button>
+      <input id="importFileInput" type="file" accept="application/json" style="display:none;" onchange="handleImportFile(event)">
+      <button class="btn btn-outline-secondary" onclick="document.getElementById('importFileInput').click();">⬆️ Importar JSON</button>
+      <p class="small text-muted mt-2">Los datos se guardan localmente; exporta JSON para subir/manualmente actualizar.</p>
+    </div>
+
+  </div>
+
+<script>
+// Script limpio y consolidado
+const API_URL = 'https://script.google.com/macros/s/AKfycbyV5DCwgBBCxlX4CxkXQF48vLOdZCQfBjIkPfPQwsSk5OoGjcby23gzwbhKQ2CdBsK22w/exec';
+const API_KEY = '31e1b640-d78d-4ac9-93d9-3b6e2e2b1dc3';
+
+const data = JSON.parse(localStorage.getItem('finanzasData') || '{"Turnos":[],"Gastos":[],"Ahorros":[],"Ingresos":[],"Users":[],"Categories":{},"Settings":{}}');
+
+// small UUID helper
+function uuidv4(){ return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){ const r=Math.random()*16|0,v=c==='x'?r:(r&0x3|0x8); return v.toString(16); }); }
+
+// ensure existing rows have ids
+['Turnos','Gastos','Ahorros','Ingresos'].forEach(k=>{ if(Array.isArray(data[k])){ data[k].forEach((it,idx)=>{ if(!it.__uuid) it.__uuid = uuidv4(); }); } else data[k]=[]; });
+
+// valores por defecto
+const defaultGastos = ['taller','gasolina','comida','tabaco','farmacia','gastos alquiler','facturas piso','chino','manualidades'].sort();
+const defaultEmpresas = ['Barce','Romulo'];
+
+if(!Array.isArray(data.Users) || data.Users.length===0) data.Users = [{name:'Carlos'},{name:'Esther'}];
+data.Categories = data.Categories || {};
+if(!Array.isArray(data.Categories.Gastos)) data.Categories.Gastos = defaultGastos.slice();
+if(!Array.isArray(data.Categories.Ingresos)) data.Categories.Ingresos = ['trabajo'];
+if(!Array.isArray(data.Categories.Ahorros)) data.Categories.Ahorros = ['trabajo'];
+if(!Array.isArray(data.Categories.Empresas)) data.Categories.Empresas = defaultEmpresas.slice();
+
+data.Settings = data.Settings || {};
+data.Settings.companyRates = data.Settings.companyRates || { Barce: {type:'per_day', value:50}, Romulo: {type:'per_hour', value:8} };
+data.Settings.precioHora = data.Settings.precioHora || 10;
+
+function saveLocal(){
+  try{
+    localStorage.setItem('finanzasData', JSON.stringify(data));
+  }catch(e){
+    console.error('Error saving local:', e);
+  }
+  // schedule debounced sync to server (if deployed)
+  if(window.__pendingSyncTimer) clearTimeout(window.__pendingSyncTimer);
+  window.__pendingSyncTimer = setTimeout(()=>{
+    try{ scheduleSync(); }catch(e){ console.warn('Sync schedule failed', e); }
+  }, 1000);
+}
+
+// Schedule a sync to the server endpoint (/api/sync).
+// Uses a simple POST and doesn't block the UI. If the endpoint is not available
+// (e.g., running locally without Vercel or missing env vars) the client
+// falls back silently to localStorage. For debugging, open the browser console.
+async function scheduleSync(){
+  if(!window.fetch) return;
+  const payload = {
+    content: JSON.stringify({
+      Turnos: data.Turnos || [],
+      Gastos: data.Gastos || [],
+      Ahorros: data.Ahorros || [],
+      Ingresos: data.Ingresos || [],
+      Users: data.Users || [],
+      Categories: data.Categories || {},
+      Settings: data.Settings || {}
+    }),
+    message: `Auto-sync from web app @ ${new Date().toISOString()}`
+  };
+  try{
+    const resp = await fetch('/api/sync', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    if(!resp.ok){
+      const txt = await resp.text().catch(()=>null);
+      console.warn('Sync failed', resp.status, txt);
+      return;
+    }
+    const j = await resp.json().catch(()=>null);
+    if(j && j.content && j.commit){
+      console.info('Sync successful:', j.commit && j.commit.message ? j.commit.message : 'ok');
+    }
+  }catch(e){
+    // network errors or endpoint missing, ignore silently
+    // console.debug('Sync request error:', e);
+  }
+}
+
+// users as small buttons
+function populateUserButtons(){
+  const container = document.getElementById('userButtons'); if(!container) return; container.innerHTML='';
+  data.Users.forEach((u,idx)=>{
+    const btn = document.createElement('button'); btn.className = 'btn btn-sm me-1'; btn.textContent = u.name; btn.dataset.idx = idx;
+    const cur = getCurrentUserIndex();
+    if(parseInt(cur)===idx){ btn.classList.add('btn-success'); btn.setAttribute('aria-pressed','true'); }
+    else { btn.classList.add('btn-outline-secondary'); btn.setAttribute('aria-pressed','false'); }
+    btn.title = `Iniciar sesión como ${u.name}`;
+    btn.addEventListener('click', ()=>{ setCurrentUserIndex(idx); populateUserButtons(); renderAll(); });
+    container.appendChild(btn);
+  });
+}
+
+// populate initial UI elements early
+populateUserButtons();
+populateCategorySelects();
+
+function getCurrentUserIndex(){ return parseInt(localStorage.getItem('finanzasCurrentUser')||0); }
+function setCurrentUserIndex(i){ localStorage.setItem('finanzasCurrentUser', i); }
+
+function populateCategorySelects(){
+  const emp = document.getElementById('turnoEmpresa'); if(emp){ emp.innerHTML=''; data.Categories.Empresas.forEach(e=>{ const o=document.createElement('option'); o.value=e; o.textContent=e; emp.appendChild(o); }); }
+  const gcat = document.getElementById('gastoCategoria'); if(gcat){ gcat.innerHTML=''; data.Categories.Gastos.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.textContent=c; gcat.appendChild(o); }); }
+  const icat = document.getElementById('ingresoCategoria'); if(icat){ icat.innerHTML=''; data.Categories.Ingresos.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.textContent=c; icat.appendChild(o); }); }
+  const acat = document.getElementById('ahorroCategoria'); if(acat){ acat.innerHTML=''; data.Categories.Ahorros.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.textContent=c; acat.appendChild(o); }); }
+}
+
+// edit mode
+let editMode = false;
+function updateEditModeUI(){
+  // toggle body class for CSS-driven visibility
+  if(editMode) document.body.classList.add('editing'); else document.body.classList.remove('editing');
+  ['turnosEditControls','gastosEditControls','ahorrosEditControls','ingresosEditControls'].forEach(id=>{ const el = document.getElementById(id); if(el) el.style.display = editMode ? 'flex':'none'; });
+  // render visible tables depending on current user
+  const curName = data.Users[getCurrentUserIndex()] ? data.Users[getCurrentUserIndex()].name : '';
+  if(curName === 'Carlos'){
+    renderTable('Turnos','tablaTurnos'); renderTable('Ingresos','tablaIngresos');
+  } else {
+    // clear turnos & ingresos tables so non-Carlos can't see them
+    const t = document.getElementById('tablaTurnos'); if(t) t.querySelector('tbody').innerHTML = '';
+    const ig = document.getElementById('tablaIngresos'); if(ig) ig.querySelector('tbody').innerHTML = '';
+  }
+  renderTable('Gastos','tablaGastos'); renderTable('Ahorros','tablaAhorros');
+}
+
+document.getElementById('btnEditMode').addEventListener('click', ()=>{ editMode = !editMode; document.getElementById('btnEditMode').textContent = editMode ? '✅ Editando' : '🔧 Modo editar'; updateEditModeUI(); });
+document.getElementById('btnEditMode').addEventListener('dblclick', ()=>{ showModalEditar(); });
+
+// modal editar (lazy init)
+let bsModalEditar = null;
+function showModalEditar(){
+  const precioInput = document.getElementById('modalPrecioHora'); if(precioInput) precioInput.value = data.Settings.precioHora;
+  const ul = document.getElementById('modalUsersList'); if(ul){ ul.innerHTML=''; data.Users.forEach((u,idx)=>{ const div = document.createElement('div'); div.className='d-flex gap-2 mb-1'; div.innerHTML = `<input class="form-control form-control-sm" value="${u.name}" data-idx="${idx}"> <button class="btn btn-sm btn-outline-danger" data-idx="${idx}">Eliminar</button>`; ul.appendChild(div); }); }
+  const cl = document.getElementById('modalCompaniesList'); if(cl){ cl.innerHTML=''; Object.keys(data.Settings.companyRates).forEach(k=>{ const rate = data.Settings.companyRates[k]; const div=document.createElement('div'); div.className='d-flex gap-2 mb-1'; div.innerHTML = `<div class="flex-grow-1">${k} (<select class="companyType"><option value="per_hour" ${rate.type==='per_hour'?'selected':''}>€/hora</option><option value="per_day" ${rate.type==='per_day'?'selected':''}>€/día</option></select>)</div><input class="form-control form-control-sm companyVal" value="${rate.value}" data-company="${k}"> <button class="btn btn-sm btn-outline-danger" data-company="${k}">Eliminar</button>`; cl.appendChild(div); }); }
+  const gl = document.getElementById('modalGastosList'); if(gl){ gl.innerHTML=''; data.Categories.Gastos.forEach((c,idx)=>{ const div=document.createElement('div'); div.className='d-flex gap-2 mb-1'; div.innerHTML=`<input class="form-control form-control-sm" value="${c}" data-idx="${idx}"> <button class="btn btn-sm btn-outline-danger" data-idx="${idx}">Eliminar</button>`; gl.appendChild(div); }); }
+  if(!bsModalEditar){ const el = document.getElementById('modalEditar'); if(el) bsModalEditar = new bootstrap.Modal(el); }
+  if(bsModalEditar) bsModalEditar.show();
+}
+
+const btnAddUserEl = document.getElementById('btnAddUser'); if(btnAddUserEl) btnAddUserEl.addEventListener('click', ()=>{ const v=document.getElementById('modalNewUser').value.trim(); if(!v) return; data.Users.push({name:v}); document.getElementById('modalNewUser').value=''; saveLocal(); populateUserButtons(); });
+const btnAddGastoEl = document.getElementById('btnAddGasto'); if(btnAddGastoEl) btnAddGastoEl.addEventListener('click', ()=>{ const v=document.getElementById('modalNewGasto').value.trim(); if(!v) return; data.Categories.Gastos.push(v); data.Categories.Gastos.sort(); document.getElementById('modalNewGasto').value=''; saveLocal(); populateCategorySelects(); });
+
+const btnSaveModalEl = document.getElementById('btnSaveModal'); if(btnSaveModalEl) btnSaveModalEl.addEventListener('click', ()=>{
+  const p = parseFloat(document.getElementById('modalPrecioHora').value); if(!isNaN(p)) data.Settings.precioHora = p;
+  const users = Array.from(document.querySelectorAll('#modalUsersList input')).map(i=>i.value.trim()).filter(Boolean); data.Users = users.map(n=>({name:n}));
+  const comps = document.querySelectorAll('#modalCompaniesList > div'); const newRates = {};
+  comps.forEach(div=>{ const name = div.querySelector('.companyVal').dataset.company; const val = parseFloat(div.querySelector('.companyVal').value)||0; const type = div.querySelector('.companyType').value; newRates[name] = {type, value: val}; });
+  data.Settings.companyRates = {...data.Settings.companyRates, ...newRates};
+  const gastos = Array.from(document.querySelectorAll('#modalGastosList input')).map(i=>i.value.trim()).filter(Boolean); data.Categories.Gastos = gastos.sort();
+  saveLocal(); bsModalEditar.hide(); populateUserButtons(); populateCategorySelects(); renderAll();
+});
+
+// modal login (lazy init)
+let bsModalLogin = null;
+function showModalLogin(){ const sel=document.getElementById('modalLoginSelect'); if(!sel) return; sel.innerHTML=''; data.Users.forEach((u,idx)=>{ const o=document.createElement('option'); o.value=idx; o.textContent=u.name; sel.appendChild(o); }); if(!bsModalLogin){ const el = document.getElementById('modalLogin'); if(el) bsModalLogin = new bootstrap.Modal(el); } if(bsModalLogin) bsModalLogin.show(); }
+const modalLoginAdd = document.getElementById('modalLoginAdd'); if(modalLoginAdd) modalLoginAdd.addEventListener('click', ()=>{ const v=document.getElementById('modalLoginNew').value.trim(); if(!v) return; data.Users.push({name:v}); document.getElementById('modalLoginNew').value=''; saveLocal(); showModalLogin(); populateUserButtons(); });
+const modalLoginOk = document.getElementById('modalLoginOk'); if(modalLoginOk) modalLoginOk.addEventListener('click', ()=>{ const sel=document.getElementById('modalLoginSelect'); const idx=sel.value||0; setCurrentUserIndex(idx); if(bsModalLogin) bsModalLogin.hide(); populateUserButtons(); renderAll(); });
+
+// Turnos con start/end
+function calcHoursFromRange(start, end){ if(!start || !end) return 0; const s = parseTime(start); const e = parseTime(end); if(s===null||e===null) return 0; let diff = (e - s)/36e5; if(diff<0) diff += 24; return Math.round(diff*100)/100; }
+function parseTime(hm){ const parts = hm.split(':'); if(parts.length<2) return null; return (parseInt(parts[0])||0)*3600000 + (parseInt(parts[1])||0)*60000; }
+
+function addTurnosTriple(){
+  const fecha = document.getElementById('turnoFecha').value || new Date().toISOString().split('T')[0];
+  const empresa = document.getElementById('turnoEmpresa').value || '-';
+  const mStart = document.getElementById('turnoStartM')?.value || '';
+  const mEnd = document.getElementById('turnoEndM')?.value || '';
+  const tStart = document.getElementById('turnoStartT')?.value || '';
+  const tEnd = document.getElementById('turnoEndT')?.value || '';
+  const nStart = document.getElementById('turnoStartN')?.value || '';
+  const nEnd = document.getElementById('turnoEndN')?.value || '';
+  const m = calcHoursFromRange(mStart,mEnd);
+  const t = calcHoursFromRange(tStart,tEnd);
+  const n = calcHoursFromRange(nStart,nEnd);
+  const user = data.Users[getCurrentUserIndex()] ? data.Users[getCurrentUserIndex()].name : 'Anon';
+  const rates = data.Settings.companyRates[empresa] || {type:'per_hour', value:data.Settings.precioHora};
+  const existingSameDay = (fecha, empresa) => data.Turnos.filter(x=>x.fecha===fecha && x.empresa===empresa).length;
+  const push = (turno, horas, start, end, isFirst)=>{ let gan = 0; if(rates.type === 'per_hour') gan = parseFloat((horas * rates.value).toFixed(2)); else if(rates.type === 'per_day') gan = isFirst ? parseFloat((rates.value).toFixed(2)) : 0; data.Turnos.push({fecha, empresa, turno, horas, ganancia:gan, user, start, end}); };
+  const firstCount = existingSameDay(fecha, empresa);
+  push('Mañana', m, mStart, mEnd, firstCount===0);
+  push('Tarde', t, tStart, tEnd, false);
+  push('Noche', n, nStart, nEnd, false);
+  // ensure uuids for the newly pushed items
+  const newItems = data.Turnos.slice(-3);
+  newItems.forEach(it=>{ if(!it.__uuid) it.__uuid = uuidv4(); });
+  saveLocal(); renderAll();
+}
+
+function addItem(tab){ const now=new Date().toISOString().split('T')[0]; const user=data.Users[getCurrentUserIndex()]?data.Users[getCurrentUserIndex()].name:'Anon';
+  if(tab==='Gastos'){ const item = {fecha: gastoFecha.value||now, categoria: gastoCategoria.value, importe: parseFloat(gastoImporte.value)||0, user}; item.__uuid = uuidv4(); data.Gastos.push(item); }
+  else if(tab==='Ahorros'){ const item = {fecha: ahorroFecha.value||now, categoria: ahorroCategoria.value, importe: parseFloat(ahorroImporte.value)||0, user}; item.__uuid = uuidv4(); data.Ahorros.push(item); }
+  else if(tab==='Ingresos'){ const item = {fecha: ingresoFecha.value||now, categoria: ingresoCategoria.value, importe: parseFloat(ingresoImporte.value)||0, user}; item.__uuid = uuidv4(); data.Ingresos.push(item); }
+  saveLocal(); renderAll(); }
+
+// sorting
+const sortState = { Turnos: {key:null, dir:1}, Gastos:{key:null,dir:1}, Ahorros:{key:null,dir:1}, Ingresos:{key:null,dir:1} };
+function sortData(tab, key){ const st = sortState[tab]; if(st.key===key) st.dir = -st.dir; else { st.key = key; st.dir = 1; } renderTable(tab, `tabla${tab}`); }
+function compareValues(a,b){ if(a==null) return -1; if(b==null) return 1; if(typeof a === 'number' && typeof b === 'number') return a-b; return String(a).localeCompare(String(b)); }
+
+function renderTable(tab, tableId){
+  const table = document.getElementById(tableId); if(!table) return; const tbody = table.querySelector('tbody'); const thead = table.querySelector('thead');
+  let cols = [];
+  if(tab==='Turnos') cols = [{label:'Fecha',key:'fecha'},{label:'Empresa',key:'empresa'},{label:'Turno',key:'turno'},{label:'Horas',key:'horas'},{label:'Ganancia',key:'ganancia'},{label:'Usuario',key:'user'}];
+  else cols = [{label:'Fecha',key:'fecha'},{label: tab==='Gastos'?'Categoría':'Descripción',key: tab==='Gastos'?'categoria':'descripcion'},{label:'Importe',key:'importe'},{label:'Usuario',key:'user'}];
+  let headerHtml = '<tr>';
+  headerHtml += `<th style="width:40px;">${editMode?`<input type="checkbox" id="${tableId}_header_check">`:''}</th>`;
+  cols.forEach(c=>{ headerHtml += `<th style="cursor:pointer;" onclick="sortData('${tab}','${c.key}')">${c.label}</th>`; });
+  headerHtml += `<th></th></tr>`; thead.innerHTML = headerHtml;
+  if(editMode){ const headerCheck = document.getElementById(`${tableId}_header_check`); if(headerCheck){ headerCheck.onchange = (e)=>{ toggleSelectAll(tableId, e.target.checked); }; } }
+  // keep an array of original indices so deletions map to real items
+  const original = data[tab] || [];
+  let rows = original.map((it, idx)=> ({...it, __orig_idx: idx}));
+  const st = sortState[tab]; if(st.key){ rows.sort((a,b)=> compareValues(a[st.key], b[st.key]) * st.dir); }
+  tbody.innerHTML = '';
+  rows.forEach((r,i)=>{ const tr=document.createElement('tr'); const checkboxHtml = `<input class="edit-only" type="checkbox" data-idx="${i}" data-orig-idx="${r.__orig_idx}" data-uuid="${r.__uuid||''}">`; tr.innerHTML = `<td>${checkboxHtml}</td>`; if(tab==='Turnos'){ tr.innerHTML += `<td>${r.fecha||''}</td><td>${r.empresa||''}</td><td>${r.turno||''}</td><td>${r.horas||0}</td><td>€${(r.ganancia||0)}</td><td>${r.user||''}</td><td><button class="btn btn-sm btn-outline-danger edit-only" onclick="deleteItem('${tab}','${r.__uuid||''}')">✕</button></td>`; } else if(tab==='Gastos'){ tr.innerHTML += `<td>${r.fecha||''}</td><td>${r.categoria||r.descripcion||''}</td><td>€${r.importe||0}</td><td>${r.user||''}</td><td><button class="btn btn-sm btn-outline-danger edit-only" onclick="deleteItem('${tab}','${r.__uuid||''}')">✕</button></td>`; } else if(tab==='Ahorros'){ tr.innerHTML += `<td>${r.fecha||''}</td><td>${r.categoria||''}</td><td>€${r.importe||0}</td><td>${r.user||''}</td><td><button class="btn btn-sm btn-outline-danger edit-only" onclick="deleteItem('${tab}','${r.__uuid||''}')">✕</button></td>`; } else if(tab==='Ingresos'){ tr.innerHTML += `<td>${r.fecha||''}</td><td>${r.categoria||r.descripcion||''}</td><td>€${r.importe||0}</td><td>${r.user||''}</td><td><button class="btn btn-sm btn-outline-danger edit-only" onclick="deleteItem('${tab}','${r.__uuid||''}')">✕</button></td>`; } tbody.appendChild(tr); });
+}
+
+function toggleSelectAll(tableId, checked){ document.querySelectorAll(`#${tableId} tbody input[type=checkbox]`).forEach(cb=>cb.checked=checked); }
+function selectAll(tab){ const tableId = `tabla${tab}`; toggleSelectAll(tableId, true); }
+function deleteSelected(tab){ const tableId = `tabla${tab}`; const checks = Array.from(document.querySelectorAll(`#${tableId} tbody input[type=checkbox]`)); const uuids = checks.map(cb=>cb.checked?cb.dataset['uuid']:null).filter(Boolean); if(uuids.length===0) return alert('Nada seleccionado'); if(!confirm(`Borrar ${uuids.length} filas de ${tab}?`)) return; // map uuids to indices
+  const idxs = uuids.map(id=> data[tab].findIndex(it=>it.__uuid===id)).filter(i=>i>=0).sort((a,b)=>b-a);
+  for(const idx of idxs) { data[tab].splice(idx,1); }
+  saveLocal(); renderAll(); }
+function deleteItem(tab, idOrIdx){ if(!confirm('Borrar fila?')) return; if(typeof idOrIdx === 'string'){ const idx = data[tab].findIndex(it=>it.__uuid===idOrIdx); if(idx>=0) data[tab].splice(idx,1); } else { if(data[tab] && data[tab].length>idOrIdx) data[tab].splice(idOrIdx,1); } saveLocal(); renderAll(); }
+
+// Try to apply background images if present
+;(function tryBackgrounds(){ const img1 = new Image(); img1.onload = ()=>{ document.body.classList.add('bg-img1'); }; img1.onerror = ()=>{ const img2 = new Image(); img2.onload = ()=>{ document.body.classList.add('bg-img2'); }; img2.src = '2.png'; }; img1.src = '1.png'; })();
+
+let charts = [];
+function drawCharts(){ charts.forEach(c=>c.destroy()); charts = []; const sum = arr => arr.reduce((a,b)=>a+b,0); const gastos = data.Gastos.map(g=>g.importe||0); const ahorros = data.Ahorros.map(a=>a.importe||0); const ingresos = data.Ingresos.map(i=>i.importe||0); try{ charts.push(new Chart(document.getElementById('chartGastos'),{type:'bar',data:{labels:['Gastos'],datasets:[{label:'€',data:[sum(gastos)],backgroundColor:'#dc3545'}]}})); }catch(e){} try{ charts.push(new Chart(document.getElementById('chartAhorros'),{type:'bar',data:{labels:['Ahorros'],datasets:[{label:'€',data:[sum(ahorros)],backgroundColor:'#198754'}]}})); }catch(e){} try{ charts.push(new Chart(document.getElementById('chartIngresos'),{type:'bar',data:{labels:['Ingresos'],datasets:[{label:'€',data:[sum(ingresos)],backgroundColor:'#0d6efd'}]}})); }catch(e){}
+  const weeks = groupByWeek(data.Turnos); const inner=document.getElementById('carouselInner'); if(inner){ inner.innerHTML=''; let first=true; weeks.forEach(w=>{ const div=document.createElement('div'); div.className=`carousel-item ${first?'active':''}`; div.innerHTML=`<div class="p-3"><h6>Semana ${w.label}</h6><p>Ganado: €${w.total.toFixed(2)}</p></div>`; inner.appendChild(div); first=false; }); }
+  const mesesIngresos = groupByMonth(data.Ingresos); const mesesGastos = groupByMonth(data.Gastos); const mesesAhorros = groupByMonth(data.Ahorros); const allMonths = Array.from(new Set([...mesesIngresos.map(m=>m.label), ...mesesGastos.map(m=>m.label), ...mesesAhorros.map(m=>m.label)])).sort(); const mapTo = arr => allMonths.map(k=>{ const f=arr.find(x=>x.label===k); return f?f.total:0; }); try{ new Chart(document.getElementById('chartMesIngresos'),{type:'bar',data:{labels:allMonths,datasets:[{label:'Ingresos €',data:mapTo(mesesIngresos),backgroundColor:'#0d6efd'}]}}); }catch(e){} try{ new Chart(document.getElementById('chartMesGastos'),{type:'bar',data:{labels:allMonths,datasets:[{label:'Gastos €',data:mapTo(mesesGastos),backgroundColor:'#dc3545'}]}}); }catch(e){} try{ new Chart(document.getElementById('chartMesAhorros'),{type:'bar',data:{labels:allMonths,datasets:[{label:'Ahorros €',data:mapTo(mesesAhorros),backgroundColor:'#198754'}]}}); }catch(e){}
+}
+
+function groupByWeek(turnos){ const map={}; for(const t of turnos){ const d=new Date(t.fecha); if(isNaN(d)) continue; const year=d.getFullYear(); const week=getWeekNumber(d); const key=`${year}-W${week}`; if(!map[key]) map[key]={label:key,total:0}; map[key].total += parseFloat(t.ganancia||0); } return Object.values(map).sort((a,b)=>a.label.localeCompare(b.label)); }
+function getWeekNumber(d){ const date=new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const dayNum = date.getUTCDay()||7; date.setUTCDate(date.getUTCDate()+4-dayNum); const yearStart=new Date(Date.UTC(date.getUTCFullYear(),0,1)); return Math.ceil((((date-yearStart)/86400000)+1)/7); }
+function groupByMonth(arr){ const map={}; for(const it of arr){ const d=new Date(it.fecha); if(isNaN(d)) continue; const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; if(!map[key]) map[key]={label:key,total:0}; map[key].total += parseFloat(it.importe||it.ganancia||0); } return Object.values(map).sort((a,b)=>a.label.localeCompare(b.label)); }
+
+function updateTotals(){ const fecha = document.getElementById('turnoFecha').value || new Date().toISOString().split('T')[0]; const turnosHoy = data.Turnos.filter(t=>t.fecha===fecha); const totalHoras = turnosHoy.reduce((s,t)=>s + (parseFloat(t.horas)||0),0); const totalGanado = turnosHoy.reduce((s,t)=>s + (parseFloat(t.ganancia)||0),0); document.getElementById('totalHoras').textContent = totalHoras; document.getElementById('ganadoDia').textContent = totalGanado.toFixed(2); }
+
+// Helper: group entries by day within a date range, return map date->total
+function groupByDayValues(arr, valueKey='importe'){ const map = {}; for(const it of arr){ const d = it.fecha; if(!d) continue; map[d] = (map[d] || 0) + (parseFloat(it[valueKey]||0)); } return map; }
+
+// For weekly detailed charts: return last 4 weeks arrays of daily totals
+function groupByWeekDays(turnosOrArr, valueKey='ganancia'){ const daysPerWeek = []; // array of {label, dates:[{date, total}]}
+  // take last 28 days from today
+  const today = new Date(); const msDay = 24*3600*1000; const start = new Date(today.getTime() - 27*msDay);
+  for(let w=0; w<4; w++){
+    const block = { label: `W-${w+1}`, days: [] };
+    for(let d=0; d<7; d++){
+      const date = new Date(start.getTime() + (w*7 + d)*msDay);
+      const key = date.toISOString().slice(0,10);
+      const matches = (turnosOrArr||[]).filter(x=>x.fecha===key);
+      const total = matches.reduce((s,x)=>s + parseFloat(x[valueKey]||0),0);
+      block.days.push({date:key, total});
+    }
+    daysPerWeek.push(block);
+  }
+  return daysPerWeek;
+}
+
+function drawDetailedCharts(){
+  try{ // destroy existing small charts if present
+    if(window.smallCharts && Array.isArray(window.smallCharts)) window.smallCharts.forEach(c=>c.destroy()); window.smallCharts = [];
+  }catch(e){}
+  // Gastos
+  const gastosWeeks = groupByWeekDays(data.Gastos,'importe');
+  const ahorrosWeeks = groupByWeekDays(data.Ahorros,'importe');
+  const ingresosWeeks = groupByWeekDays(data.Ingresos,'importe');
+  // draw small bar charts per week (one per dataset) - keep them compact
+  const makeCanvas = (id)=>{ const c = document.createElement('canvas'); c.width=300; c.height=80; return c; };
+  const gastosContainer = document.getElementById('gastosSmallCharts'); if(gastosContainer){ gastosContainer.innerHTML=''; gastosWeeks.forEach(w=>{ const c = makeCanvas(); gastosContainer.appendChild(c); const labels = w.days.map(d=>d.date.slice(8)); const dataVals = w.days.map(d=>d.total); try{ const approxBar = Math.max(24, Math.min(30, Math.floor((c.parentElement?c.parentElement.clientWidth:300) / Math.max(1, labels.length) * 0.4))); window.smallCharts.push(new Chart(c,{type:'bar',data:{labels, datasets:[{data:dataVals, backgroundColor:'#dc3545', barThickness: approxBar}]}, options:{plugins:{legend:{display:false}}, scales:{x:{display:false}, y:{display:false}}}})); }catch(e){} }); }
+  const ahorrosContainer = document.getElementById('ahorrosSmallCharts'); if(ahorrosContainer){ ahorrosContainer.innerHTML=''; ahorrosWeeks.forEach(w=>{ const c = makeCanvas(); ahorrosContainer.appendChild(c); const labels = w.days.map(d=>d.date.slice(8)); const dataVals = w.days.map(d=>d.total); try{ const approxBar = Math.max(24, Math.min(30, Math.floor((c.parentElement?c.parentElement.clientWidth:300) / Math.max(1, labels.length) * 0.4))); window.smallCharts.push(new Chart(c,{type:'bar',data:{labels, datasets:[{data:dataVals, backgroundColor:'#198754', barThickness: approxBar}]}, options:{plugins:{legend:{display:false}}, scales:{x:{display:false}, y:{display:false}}}})); }catch(e){} }); }
+  const ingresosContainer = document.getElementById('ingresosSmallCharts'); if(ingresosContainer){ ingresosContainer.innerHTML=''; ingresosWeeks.forEach(w=>{ const c = makeCanvas(); ingresosContainer.appendChild(c); const labels = w.days.map(d=>d.date.slice(8)); const dataVals = w.days.map(d=>d.total); try{ const approxBar = Math.max(24, Math.min(30, Math.floor((c.parentElement?c.parentElement.clientWidth:300) / Math.max(1, labels.length) * 0.4))); window.smallCharts.push(new Chart(c,{type:'bar',data:{labels, datasets:[{data:dataVals, backgroundColor:'#0d6efd', barThickness: approxBar}]}, options:{plugins:{legend:{display:false}}, scales:{x:{display:false}, y:{display:false}}}})); }catch(e){} }); }
+
+  // Monthly small charts (per day of current month)
+  const now = new Date(); const startMonth = new Date(now.getFullYear(), now.getMonth(), 1); const days = [];
+  for(let d=1; d<=31; d++){ const date = new Date(now.getFullYear(), now.getMonth(), d); if(date.getMonth()!==now.getMonth()) break; days.push(date.toISOString().slice(0,10)); }
+  const monthLabels = days.map(s=>s.slice(8));
+  const gastosMap = groupByDayValues(data.Gastos,'importe'); const ahorrosMap = groupByDayValues(data.Ahorros,'importe'); const ingresosMap = groupByDayValues(data.Ingresos,'importe');
+  const gvals = days.map(d=>gastosMap[d]||0); const avals = days.map(d=>ahorrosMap[d]||0); const ivals = days.map(d=>ingresosMap[d]||0);
+  try{ const cg = document.getElementById('chartGastosMonthSmall'); if(cg) window.smallCharts.push(new Chart(cg,{type:'bar',data:{labels:monthLabels,datasets:[{label:'Gastos',data:gvals,backgroundColor:'#dc3545'}]}, options:{plugins:{legend:{display:false}}, scales:{x:{display:false}, y:{display:false}}}})); }catch(e){}
+  try{ const ca = document.getElementById('chartAhorrosMonthSmall'); if(ca) window.smallCharts.push(new Chart(ca,{type:'bar',data:{labels:monthLabels,datasets:[{label:'Ahorros',data:avals,backgroundColor:'#198754'}]}, options:{plugins:{legend:{display:false}}, scales:{x:{display:false}, y:{display:false}}}})); }catch(e){}
+  try{ const ci = document.getElementById('chartIngresosMonthSmall'); if(ci) window.smallCharts.push(new Chart(ci,{type:'bar',data:{labels:monthLabels,datasets:[{label:'Ingresos',data:ivals,backgroundColor:'#0d6efd'}]}, options:{plugins:{legend:{display:false}}, scales:{x:{display:false}, y:{display:false}}}})); }catch(e){}
+}
+
+function updateStatsTotals(){
+  const sumIngresos = data.Ingresos.reduce((s,i)=>s + (parseFloat(i.importe)||0),0);
+  const sumGastos = data.Gastos.reduce((s,i)=>s + (parseFloat(i.importe)||0),0);
+  document.getElementById('sumIngresos').textContent = sumIngresos.toFixed(2);
+  document.getElementById('sumGastos').textContent = sumGastos.toFixed(2);
+  document.getElementById('sumSaldo').textContent = (sumIngresos - sumGastos).toFixed(2);
+  // monthly table: compute incomes - gastos per month
+  const months = {};
+  const pushMonth = (fecha, val, type)=>{ const key = fecha.slice(0,7); months[key] = months[key] || {ing:0, gas:0}; if(type==='ing') months[key].ing += val; else months[key].gas += val; };
+  data.Ingresos.forEach(i=> pushMonth(i.fecha, parseFloat(i.importe||0), 'ing'));
+  data.Gastos.forEach(g=> pushMonth(g.fecha, parseFloat(g.importe||0), 'gas'));
+  const table = document.getElementById('monthlyTableContainer'); if(table){ let html = '<table class="table table-sm"><thead><tr><th>Mes</th><th>Ingresos</th><th>Gastos</th><th>Saldo</th></tr></thead><tbody>'; Object.keys(months).sort().forEach(k=>{ const row = months[k]; html += `<tr><td>${k}</td><td>€${row.ing.toFixed(2)}</td><td>€${row.gas.toFixed(2)}</td><td>€${(row.ing-row.gas).toFixed(2)}</td></tr>`; }); html += '</tbody></table>'; table.innerHTML = html; }
+  // monthly compare chart
+  try{
+    const allMonths = Object.keys(months).sort();
+    const ctx = document.getElementById('chartMonthlyCompare');
+    if(!ctx) return;
+    if(allMonths.length===0){ // clear canvas and show placeholder
+      const container = document.getElementById('monthlyTableContainer'); if(container) container.innerHTML = '<div class="small text-muted">No hay datos mensuales</div>';
+      if(window.monthlyCompareChart) { window.monthlyCompareChart.destroy(); window.monthlyCompareChart = null; }
+    } else {
+      const ing = allMonths.map(m=>months[m].ing); const gas = allMonths.map(m=>months[m].gas);
+      if(window.monthlyCompareChart) window.monthlyCompareChart.destroy();
+      // compute a sensible bar thickness so single-month bars aren't hairline
+      const parentWidth = (ctx.parentElement && ctx.parentElement.clientWidth) || ctx.clientWidth || 600;
+      const approxBar = Math.max(20, Math.min(120, Math.floor(parentWidth / Math.max(1, allMonths.length) * 0.45)));
+      window.monthlyCompareChart = new Chart(ctx,{
+        type:'bar',
+        data:{labels:allMonths,datasets:[{label:'Ingresos',data:ing,backgroundColor:'#0d6efd', barThickness: approxBar},{label:'Gastos',data:gas,backgroundColor:'#dc3545', barThickness: approxBar}]},
+        options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:true, position:'top'}}, scales:{x:{stacked:false}, y:{stacked:false}}}
+      });
+    }
+  }catch(e){}
+}
+
+function exportData(){ const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `finanzas_export_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.json`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+
+function handleImportFile(e){ const f = e.target.files && e.target.files[0]; if(!f) return; const reader = new FileReader(); reader.onload = (ev)=>{ try{ const parsed = JSON.parse(ev.target.result); importData(parsed); }catch(err){ alert('JSON inválido'); } }; reader.readAsText(f); }
+
+function importData(obj){ if(!obj) return alert('Nada para importar'); if(!confirm('Importar JSON reemplazará los datos locales. ¿Continuar?')) return; data.Turnos = obj.Turnos || []; data.Gastos = obj.Gastos || []; data.Ahorros = obj.Ahorros || []; data.Ingresos = obj.Ingresos || []; data.Users = obj.Users || data.Users; data.Categories = obj.Categories || data.Categories; data.Settings = obj.Settings || data.Settings; ['Turnos','Gastos','Ahorros','Ingresos'].forEach(k=>{ if(Array.isArray(data[k])) data[k].forEach(it=>{ if(!it.__uuid) it.__uuid = uuidv4(); }); }); saveLocal(); renderAll(); alert('Datos importados'); }
+
+function syncToGoogle(){ alert('La sincronización con Google está deshabilitada. Usa Exportar/Importar JSON.'); }
+
+function toggleSelectAllUI(tableId, checked){ toggleSelectAll(tableId, checked); }
+
+function renderAll(){ populateUserButtons(); populateCategorySelects();
+  const curName = data.Users[getCurrentUserIndex()] ? data.Users[getCurrentUserIndex()].name : '';
+  if(curName === 'Carlos'){
+    renderTable('Turnos','tablaTurnos'); renderTable('Ingresos','tablaIngresos');
+  } else {
+    const t = document.getElementById('tablaTurnos'); if(t) t.querySelector('tbody').innerHTML = '';
+    const ig = document.getElementById('tablaIngresos'); if(ig) ig.querySelector('tbody').innerHTML = '';
+  }
+  renderTable('Gastos','tablaGastos'); renderTable('Ahorros','tablaAhorros'); drawCharts(); drawDetailedCharts(); updateTotals(); updateStatsTotals(); }
+
+// ensure default user is Esther (index of Esther if exists) on first load
+function ensureDefaultUser(){ const cur = localStorage.getItem('finanzasCurrentUser'); if(cur!==null) return; const estIdx = data.Users.findIndex(u=>u.name==='Esther'); if(estIdx>=0) setCurrentUserIndex(estIdx); }
+
+document.getElementById('turnoFecha').addEventListener('change', ()=>{ updateTotals(); });
+window.addEventListener('load', ()=>{
+  ensureDefaultUser();
+  populateUserButtons();
+  populateCategorySelects();
+  updateEditModeUI();
+  // always render UI to avoid empty screen
+  renderAll();
+});
+
+window.addTurnosTriple = addTurnosTriple; window.addItem = addItem; window.deleteSelected = deleteSelected; window.selectAll = selectAll; window.deleteItem = deleteItem; window.sortData = sortData;
+
+saveLocal();
+</script>
+  <!-- Modales: editar y login -->
+  <div class="modal fade" id="modalEditar" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Modo editar</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label>Precio por hora por defecto</label>
+            <input id="modalPrecioHora" class="form-control form-control-sm" type="number">
+          </div>
+          <div class="mb-2">
+            <label>Usuarios</label>
+            <div id="modalUsersList"></div>
+            <div class="input-group mt-2"><input id="modalNewUser" class="form-control form-control-sm"><button id="btnAddUser" class="btn btn-sm btn-outline-primary">Añadir</button></div>
+          </div>
+          <div class="mb-2">
+            <label>Empresas (tarifas)</label>
+            <div id="modalCompaniesList"></div>
+          </div>
+          <div class="mb-2">
+            <label>Gastos</label>
+            <div id="modalGastosList"></div>
+            <div class="input-group mt-2"><input id="modalNewGasto" class="form-control form-control-sm"><button id="btnAddGasto" class="btn btn-sm btn-outline-primary">Añadir</button></div>
+          </div>
+        </div>
+        <div class="modal-footer"><button id="btnSaveModal" class="btn btn-primary">Guardar</button><button class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modalLogin" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Selecciona usuario</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <select id="modalLoginSelect" class="form-select"></select>
+          <div class="input-group mt-2"><input id="modalLoginNew" class="form-control form-control-sm"><button id="modalLoginAdd" class="btn btn-sm btn-outline-primary">Añadir</button></div>
+        </div>
+        <div class="modal-footer"><button id="modalLoginOk" class="btn btn-primary">OK</button></div>
+      </div>
+    </div>
+  </div>
+
